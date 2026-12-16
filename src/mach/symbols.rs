@@ -377,9 +377,16 @@ impl<'a> Iterator for SymbolIterator<'a> {
             match self.data.gread_with::<Nlist>(&mut self.offset, self.ctx) {
                 Ok(symbol) => match self.data.pread(self.strtab + symbol.n_strx) {
                     Ok(name) => Some(Ok((name, symbol))),
-                    Err(e) => Some(Err(e.into())),
+                    Err(e) => {
+                        // stop after a bad name: a claimed count far past the data must not yield an error per slot
+                        self.count = self.nsyms;
+                        Some(Err(e.into()))
+                    }
                 },
-                Err(e) => Some(Err(e)),
+                Err(e) => {
+                    self.count = self.nsyms;
+                    Some(Err(e))
+                }
             }
         }
     }
